@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { env } from "cloudflare:workers";
 import { requireAdmin } from "./require-admin.server";
+import { squareProductUrl } from "@/lib/square-url";
 import { PRODUCT_IMAGE_TYPES, MAX_PRODUCT_IMAGE_BYTES } from "@/lib/product-images";
 
 export type AdminProduct = {
@@ -28,7 +29,7 @@ export type ProductInput = {
   description: string;
   ingredients: string[]; // array — server serialises to JSON
   price_cents: number;
-  square_url: string;
+  square_item_id: string; // server builds square_url from this + id
   square_variation_id?: string;
   color: string;
   image_key: string;
@@ -60,6 +61,10 @@ export const adminSaveProduct = createServerFn().handler(
     await requireAdmin();
     const db = (env as Cloudflare.Env).DB;
     const ingredients = JSON.stringify(data.ingredients);
+    if (!/^[A-Z0-9]+$/.test(data.square_item_id)) {
+      throw new Error("Square item ID should be letters and numbers only");
+    }
+    const squareUrl = squareProductUrl(data.id, data.square_item_id);
 
     if (data.isNew) {
       await db
@@ -72,7 +77,7 @@ export const adminSaveProduct = createServerFn().handler(
         )
         .bind(
           data.id, data.name, data.tagline, data.description, ingredients,
-          data.price_cents, data.square_url, data.square_variation_id ?? null,
+          data.price_cents, squareUrl, data.square_variation_id ?? null,
           data.color, data.image_key, data.image_url ?? null,
           data.sort_order, data.active ? 1 : 0, data.sold_out ? 1 : 0,
           data.parent_id ?? null
@@ -90,7 +95,7 @@ export const adminSaveProduct = createServerFn().handler(
         )
         .bind(
           data.name, data.tagline, data.description, ingredients,
-          data.price_cents, data.square_url, data.square_variation_id ?? null,
+          data.price_cents, squareUrl, data.square_variation_id ?? null,
           data.color, data.image_key, data.image_url ?? null,
           data.sort_order, data.active ? 1 : 0, data.sold_out ? 1 : 0,
           data.parent_id ?? null,

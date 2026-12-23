@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
+import { squareProductUrl, squareItemIdFromInput } from "@/lib/square-url";
 import { productImageSrc, PRODUCT_IMAGE_TYPES, MAX_PRODUCT_IMAGE_BYTES } from "@/lib/product-images";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -42,7 +43,7 @@ type FormState = {
   color: string;
   image_key: string;
   image_url: string;
-  square_url: string;
+  square_item_id: string;
   square_variation_id: string;
   sort_order: string;
   active: boolean;
@@ -60,7 +61,7 @@ const BLANK: FormState = {
   color: "clover",
   image_key: "",
   image_url: "",
-  square_url: "",
+  square_item_id: "",
   square_variation_id: "",
   sort_order: "0",
   active: true,
@@ -80,7 +81,7 @@ function productToForm(p: AdminProduct): FormState {
     color: p.color,
     image_key: p.image_key,
     image_url: p.image_url ?? "",
-    square_url: p.square_url,
+    square_item_id: squareItemIdFromInput(p.square_url),
     square_variation_id: p.square_variation_id ?? "",
     sort_order: String(p.sort_order),
     active: Boolean(p.active),
@@ -181,7 +182,7 @@ function AdminProducts() {
           color: form.color,
           image_key: form.image_key || form.id.trim(),
           image_url: form.image_url || undefined,
-          square_url: form.square_url,
+          square_item_id: form.square_item_id,
           square_variation_id: form.square_variation_id || undefined,
           sort_order: parseInt(form.sort_order, 10) || 0,
           active: form.active,
@@ -511,8 +512,33 @@ function AdminProducts() {
             </div>
 
             <div>
-              <Label htmlFor="square_url">Square URL *</Label>
-              <Input id="square_url" value={form.square_url} onChange={(e) => set("square_url", e.target.value)} required placeholder="https://drinkkidclover.square.site/product/..." className="mt-1 text-xs" />
+              <Label htmlFor="square_item_id">
+                Square Item ID *
+                <span className="ml-1 text-xs text-gray-400 font-normal">(the code at the end of the Square product link)</span>
+              </Label>
+              <Input
+                id="square_item_id"
+                value={form.square_item_id}
+                onChange={(e) => set("square_item_id", squareItemIdFromInput(e.target.value))}
+                required
+                placeholder="2N2R2XKG72ULK4U72FFBYTHP"
+                className="mt-1 font-mono text-xs"
+              />
+              <p className="mt-1 text-xs text-gray-400 break-all">
+                Square URL:{" "}
+                {form.id && form.square_item_id ? (
+                  <a
+                    href={squareProductUrl(form.id, form.square_item_id)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-gray-600 underline hover:text-gray-900"
+                  >
+                    {squareProductUrl(form.id, form.square_item_id)}
+                  </a>
+                ) : (
+                  <span className="italic">fill in Product ID and Square Item ID</span>
+                )}
+              </p>
             </div>
 
             <div>

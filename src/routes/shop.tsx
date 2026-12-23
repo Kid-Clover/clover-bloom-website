@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 import { getProducts, type Product } from "@/lib/products.server";
+import { productImageSrc } from "@/lib/product-images";
 import { type CartModifiers } from "@/lib/cart";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -9,44 +10,6 @@ import { Minus, Plus, ShoppingCart, X } from "lucide-react";
 import { useCart } from "@/context/cart";
 import logoStacked from "@/assets/logo-stacked.png";
 import doodleCup from "@/assets/doodle-cup.png";
-
-import pinkPopPotion from "@/assets/product-pink-pop-potion.png";
-import pixieDust from "@/assets/product-pixie-dust.png";
-import threeSimples from "@/assets/product-3-simples.png";
-import sixSimples from "@/assets/product-6-simples.png";
-import dayDreamers from "@/assets/product-day-dreamers.png";
-import tinyRecess from "@/assets/product-tiny-recess.png";
-import tigersEye from "@/assets/product-tigers-eye.png";
-import crystalCauldron from "@/assets/product-crystal-cauldron.png";
-import dragonflies from "@/assets/product-dragonflies.png";
-import griffinsGold from "@/assets/product-griffins-gold.png";
-import ogressLantern from "@/assets/product-ogress-lantern.png";
-import prismatic from "@/assets/product-prismatic.png";
-import earlyGirl from "@/assets/product-early-girl.png";
-import napOnTap from "@/assets/product-nap-on-tap.png";
-import southside from "@/assets/product-southside.png";
-import saturdayMorning from "@/assets/product-saturday-morning.png";
-import alphabetAuras from "@/assets/product-alphabet-auras.png";
-
-const productImages: Record<string, string> = {
-  "pink-pop-potion": pinkPopPotion,
-  "day-dreamer": dayDreamers,
-  "tiny-recess": tinyRecess,
-  "tigers-eye-ginger": tigersEye,
-  "crystal-cauldron-chamomile": crystalCauldron,
-  "dragonflies-society-rose-hips": dragonflies,
-  "griffins-gold-lemon-verbena": griffinsGold,
-  "ogress-lantern-lemon-balm": ogressLantern,
-  "pixie-dust-peppermint": pixieDust,
-  "3-simples": threeSimples,
-  "6-simples": sixSimples,
-  "prismatic": prismatic,
-  "early-girl": earlyGirl,
-  "nap-on-tap": napOnTap,
-  "southside": southside,
-  "saturday-morning": saturdayMorning,
-  "alphabet-auras": alphabetAuras,
-};
 
 export const Route = createFileRoute("/shop")({
   validateSearch: z.object({
@@ -247,7 +210,7 @@ function ProductModal({
       <div className={`flex w-full min-w-0 items-center justify-center overflow-hidden aspect-[4/3] md:aspect-auto ${colorBg}`}>
         <div className="bg-white rounded-2xl shadow-sm w-[68%] flex items-center justify-center p-4">
           <img
-            src={productImages[product.imageKey]}
+            src={productImageSrc(product)}
             alt={product.name}
             className="block h-auto w-full object-contain object-center md:max-h-[26rem]"
           />
@@ -373,7 +336,7 @@ function ShopPage() {
                         <div className={`flex aspect-square w-full min-w-0 items-center justify-center overflow-hidden ${colorBg[p.color]}`}>
                   <div className="bg-white rounded-2xl shadow-sm w-[78%] flex items-center justify-center p-3">
                     <img
-                      src={productImages[p.imageKey]}
+                      src={productImageSrc(p)}
                       alt={p.name}
                       loading="lazy"
                       className="block h-auto w-full object-contain object-center transition-transform duration-500 group-hover:scale-105"

@@ -14,5 +14,11 @@
       "database_name": "kid-clover-db",
       "database_id": "6266c54c-d28a-46d6-8c0c-38900420a620"
     }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "PRODUCT_IMAGES",
+      "bucket_name": "kid-clover-product-images"
+    }
   ]
 }

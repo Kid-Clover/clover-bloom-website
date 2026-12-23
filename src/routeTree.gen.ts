@@ -34,6 +34,7 @@ import { Route as AdminOrdersRouteImport } from './routes/admin/orders'
 import { Route as AdminLandingPagesRouteImport } from './routes/admin/landing-pages'
 import { Route as AdminEventsRouteImport } from './routes/admin/events'
 import { Route as AdminCampaignsRouteImport } from './routes/admin/campaigns'
+import { Route as ImagesProductsKeyRouteImport } from './routes/images/products/$key'
 
 const ThankYouSummer2026RaffleRoute =
   ThankYouSummer2026RaffleRouteImport.update({
@@ -161,6 +162,11 @@ const AdminCampaignsRoute = AdminCampaignsRouteImport.update({
   path: '/campaigns',
   getParentRoute: () => AdminRoute,
 } as any)
+const ImagesProductsKeyRoute = ImagesProductsKeyRouteImport.update({
+  id: '/images/products/$key',
+  path: '/images/products/$key',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -188,6 +194,7 @@ export interface FileRoutesByFullPath {
   '/auth/logout': typeof AuthLogoutRoute
   '/lp/$slug': typeof LpSlugRoute
   '/admin/': typeof AdminIndexRoute
+  '/images/products/$key': typeof ImagesProductsKeyRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -214,6 +221,7 @@ export interface FileRoutesByTo {
   '/auth/logout': typeof AuthLogoutRoute
   '/lp/$slug': typeof LpSlugRoute
   '/admin': typeof AdminIndexRoute
+  '/images/products/$key': typeof ImagesProductsKeyRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/auth/logout': typeof AuthLogoutRoute
   '/lp/$slug': typeof LpSlugRoute
   '/admin/': typeof AdminIndexRoute
+  '/images/products/$key': typeof ImagesProductsKeyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -271,6 +280,7 @@ export interface FileRouteTypes {
     | '/auth/logout'
     | '/lp/$slug'
     | '/admin/'
+    | '/images/products/$key'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -297,6 +307,7 @@ export interface FileRouteTypes {
     | '/auth/logout'
     | '/lp/$slug'
     | '/admin'
+    | '/images/products/$key'
   id:
     | '__root__'
     | '/'
@@ -324,6 +335,7 @@ export interface FileRouteTypes {
     | '/auth/logout'
     | '/lp/$slug'
     | '/admin/'
+    | '/images/products/$key'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -345,6 +357,7 @@ export interface RootRouteChildren {
   AuthLoginRoute: typeof AuthLoginRoute
   AuthLogoutRoute: typeof AuthLogoutRoute
   LpSlugRoute: typeof LpSlugRoute
+  ImagesProductsKeyRoute: typeof ImagesProductsKeyRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -524,6 +537,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCampaignsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/images/products/$key': {
+      id: '/images/products/$key'
+      path: '/images/products/$key'
+      fullPath: '/images/products/$key'
+      preLoaderRoute: typeof ImagesProductsKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -568,6 +588,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLoginRoute: AuthLoginRoute,
   AuthLogoutRoute: AuthLogoutRoute,
   LpSlugRoute: LpSlugRoute,
+  ImagesProductsKeyRoute: ImagesProductsKeyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

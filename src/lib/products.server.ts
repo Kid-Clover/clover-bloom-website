@@ -31,6 +31,7 @@ export type Product = {
   squareVariationId: string;
   color: "clover" | "lavender" | "yellow-crayon" | "olive";
   imageKey: string;
+  imageUrl: string | null;
   modifiers: ModifierGroup | null;
   soldOut: boolean;
   parentId: string | null;
@@ -43,7 +44,7 @@ export const getProducts = createServerFn().handler(async (): Promise<Product[]>
   const { results: rows } = await db
     .prepare(
       `SELECT id, name, tagline, description, ingredients, price_cents,
-              square_url, square_variation_id, color, image_key, sold_out, parent_id
+              square_url, square_variation_id, color, image_key, image_url, sold_out, parent_id
        FROM products WHERE active = 1 ORDER BY sort_order`
     )
     .all<{
@@ -57,6 +58,7 @@ export const getProducts = createServerFn().handler(async (): Promise<Product[]>
       square_variation_id: string;
       color: "clover" | "lavender" | "yellow-crayon" | "olive";
       image_key: string;
+      image_url: string | null;
       sold_out: number;
       parent_id: string | null;
     }>();
@@ -114,6 +116,7 @@ export const getProducts = createServerFn().handler(async (): Promise<Product[]>
     squareVariationId: r.square_variation_id,
     color: r.color,
     imageKey: r.image_key,
+    imageUrl: r.image_url,
     modifiers: modifierMap.get(r.id) ?? null,
     soldOut: r.sold_out === 1,
     parentId: r.parent_id,

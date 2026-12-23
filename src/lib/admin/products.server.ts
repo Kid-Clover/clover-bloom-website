@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { env } from "cloudflare:workers";
 import { requireAdmin } from "./require-admin.server";
+import { PRODUCT_IMAGE_TYPES, MAX_PRODUCT_IMAGE_BYTES } from "@/lib/product-images";
 
 export type AdminProduct = {
   id: string;
@@ -13,6 +14,7 @@ export type AdminProduct = {
   square_variation_id: string | null;
   color: "clover" | "lavender" | "yellow-crayon" | "olive";
   image_key: string;
+  image_url: string | null;
   sort_order: number;
   active: number;
   sold_out: number;
@@ -30,6 +32,7 @@ export type ProductInput = {
   square_variation_id?: string;
   color: string;
   image_key: string;
+  image_url?: string;
   sort_order: number;
   active: boolean;
   sold_out: boolean;
@@ -43,7 +46,7 @@ export const adminGetAllProducts = createServerFn().handler(async () => {
   const { results } = await db
     .prepare(
       `SELECT id, name, tagline, description, ingredients, price_cents,
-              square_url, square_variation_id, color, image_key,
+              square_url, square_variation_id, color, image_key, image_url,
               sort_order, active, sold_out, parent_id
        FROM products
        ORDER BY sort_order, name`
@@ -63,14 +66,14 @@ export const adminSaveProduct = createServerFn().handler(
         .prepare(
           `INSERT INTO products
             (id, name, tagline, description, ingredients, price_cents,
-             square_url, square_variation_id, color, image_key,
+             square_url, square_variation_id, color, image_key, image_url,
              sort_order, active, sold_out, parent_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .bind(
           data.id, data.name, data.tagline, data.description, ingredients,
           data.price_cents, data.square_url, data.square_variation_id ?? null,
-          data.color, data.image_key,
+          data.color, data.image_key, data.image_url ?? null,
           data.sort_order, data.active ? 1 : 0, data.sold_out ? 1 : 0,
           data.parent_id ?? null
         )
@@ -81,14 +84,14 @@ export const adminSaveProduct = createServerFn().handler(
           `UPDATE products SET
             name = ?, tagline = ?, description = ?, ingredients = ?,
             price_cents = ?, square_url = ?, square_variation_id = ?,
-            color = ?, image_key = ?, sort_order = ?, active = ?, sold_out = ?,
+            color = ?, image_key = ?, image_url = ?, sort_order = ?, active = ?, sold_out = ?,
             parent_id = ?
            WHERE id = ?`
         )
         .bind(
           data.name, data.tagline, data.description, ingredients,
           data.price_cents, data.square_url, data.square_variation_id ?? null,
-          data.color, data.image_key,
+          data.color, data.image_key, data.image_url ?? null,
           data.sort_order, data.active ? 1 : 0, data.sold_out ? 1 : 0,
           data.parent_id ?? null,
           data.id
@@ -201,3 +204,38 @@ export const adminDeleteProduct = createServerFn({ method: "POST" }).handler(
     ]);
   }
 );
+
+// Uploads a product image to R2 and returns the URL it is served at.
+// The URL is saved on the product when the admin form is saved.
+export const adminUploadProductImage = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => {
+    if (!(data instanceof FormData)) throw new Error("Expected form data");
+    return data;
+  })
+  .handler(async ({ data }): Promise<{ url: string }> => {
+    await requireAdmin();
+
+    const file = data.get("file");
+    if (!(file instanceof File)) throw new Error("No image file was sent");
+
+    const ext = PRODUCT_IMAGE_TYPES[file.type];
+    if (!ext) throw new Error("Image must be a PNG, JPEG, WebP or GIF");
+    if (file.size > MAX_PRODUCT_IMAGE_BYTES) {
+      throw new Error("Image must be 10 MB or smaller");
+    }
+
+    const productId = String(data.get("productId") ?? "")
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, "")
+      .slice(0, 60);
+    // Unique key per upload so browsers/CDN can cache each image forever.
+    const key = `${productId || "product"}-${Date.now().toString(36)}-${crypto
+      .randomUUID()
+      .slice(0, 8)}.${ext}`;
+
+    await (env as Cloudflare.Env).PRODUCT_IMAGES.put(key, await file.arrayBuffer(), {
+      httpMetadata: { contentType: file.type },
+    });
+
+    return { url: `/images/products/${key}` };
+  });

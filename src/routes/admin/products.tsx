@@ -1,9 +1,9 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
-import { Plus, Pencil, Trash2, Loader2 } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Plus, Pencil, Trash2, Loader2, ImageUp, ImageOff } from "lucide-react";
 import {
   adminGetAllProducts, adminSaveProduct, adminDeleteProduct,
-  adminGetSquareCatalogVariations,
+  adminGetSquareCatalogVariations, adminUploadProductImage,
   type AdminProduct, type SquareCatalogVariation,
 } from "@/lib/admin/products.server";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet";
@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
+import { productImageSrc, PRODUCT_IMAGE_TYPES, MAX_PRODUCT_IMAGE_BYTES } from "@/lib/product-images";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/admin/products")({
@@ -40,6 +41,7 @@ type FormState = {
   priceStr: string;        // dollar string e.g. "15.00"
   color: string;
   image_key: string;
+  image_url: string;
   square_url: string;
   square_variation_id: string;
   sort_order: string;
@@ -57,6 +59,7 @@ const BLANK: FormState = {
   priceStr: "",
   color: "clover",
   image_key: "",
+  image_url: "",
   square_url: "",
   square_variation_id: "",
   sort_order: "0",
@@ -76,6 +79,7 @@ function productToForm(p: AdminProduct): FormState {
     priceStr: (p.price_cents / 100).toFixed(2),
     color: p.color,
     image_key: p.image_key,
+    image_url: p.image_url ?? "",
     square_url: p.square_url,
     square_variation_id: p.square_variation_id ?? "",
     sort_order: String(p.sort_order),
@@ -95,6 +99,9 @@ function AdminProducts() {
   const [isNew, setIsNew] = useState(false);
   const [form, setForm] = useState<FormState>(BLANK);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminProduct | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -115,15 +122,42 @@ function AdminProducts() {
     setForm((f) => ({ ...f, [key]: value }));
   }
 
+  async function handleImageFile(file: File) {
+    setUploadError(null);
+    if (!PRODUCT_IMAGE_TYPES[file.type]) {
+      setUploadError("Image must be a PNG, JPEG, WebP or GIF.");
+      return;
+    }
+    if (file.size > MAX_PRODUCT_IMAGE_BYTES) {
+      setUploadError("Image must be 10 MB or smaller.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("productId", form.id);
+      const { url } = await adminUploadProductImage({ data: fd });
+      set("image_url", url);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Upload failed.");
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
   function openAdd() {
     setIsNew(true);
     setForm(BLANK);
+    setUploadError(null);
     setSheetOpen(true);
   }
 
   function openEdit(p: AdminProduct) {
     setIsNew(false);
     setForm(productToForm(p));
+    setUploadError(null);
     setSheetOpen(true);
   }
 
@@ -146,6 +180,7 @@ function AdminProducts() {
           price_cents: Math.round(parseFloat(form.priceStr) * 100),
           color: form.color,
           image_key: form.image_key || form.id.trim(),
+          image_url: form.image_url || undefined,
           square_url: form.square_url,
           square_variation_id: form.square_variation_id || undefined,
           sort_order: parseInt(form.sort_order, 10) || 0,
@@ -221,14 +256,28 @@ function AdminProducts() {
                 return (
                   <tr key={p.id} className={!p.active ? "opacity-45" : ""}>
                     <td className="px-4 py-3">
-                      <p className="font-medium text-gray-900">
-                        {parent && <span className="text-gray-300 mr-1">↳</span>}
-                        {p.name}
-                      </p>
-                      <p className="text-xs text-gray-400 font-mono">{p.id}</p>
-                      {parent && (
-                        <p className="text-xs text-gray-400 mt-0.5">variant of {parent.name}</p>
-                      )}
+                      <div className="flex items-center gap-3">
+                        {!parent && (() => {
+                          const src = productImageSrc({ imageUrl: p.image_url, imageKey: p.image_key });
+                          return src ? (
+                            <img src={src} alt="" loading="lazy" className="w-10 h-10 rounded-md object-contain bg-gray-50 border border-gray-100 flex-shrink-0" />
+                          ) : (
+                            <div className="w-10 h-10 rounded-md bg-gray-50 border border-dashed border-gray-200 flex items-center justify-center text-gray-300 flex-shrink-0">
+                              <ImageOff size={14} />
+                            </div>
+                          );
+                        })()}
+                        <div>
+                          <p className="font-medium text-gray-900">
+                            {parent && <span className="text-gray-300 mr-1">↳</span>}
+                            {p.name}
+                          </p>
+                          <p className="text-xs text-gray-400 font-mono">{p.id}</p>
+                          {parent && (
+                            <p className="text-xs text-gray-400 mt-0.5">variant of {parent.name}</p>
+                          )}
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-gray-700">
                       ${(p.price_cents / 100).toFixed(2)}
@@ -377,18 +426,65 @@ function AdminProducts() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="image_key">
-                  Image Key *
-                  <span className="ml-1 text-xs text-gray-400 font-normal">(usually same as ID)</span>
-                </Label>
-                <Input id="image_key" value={form.image_key} onChange={(e) => set("image_key", e.target.value)} required className="mt-1 font-mono text-xs" />
-              </div>
-              <div>
-                <Label htmlFor="sort_order">Sort Order</Label>
-                <Input id="sort_order" type="number" value={form.sort_order} onChange={(e) => set("sort_order", e.target.value)} className="mt-1" />
-              </div>
+            <div>
+              <Label>Product Image</Label>
+              {(() => {
+                const src = productImageSrc({ imageUrl: form.image_url, imageKey: form.image_key });
+                return (
+                  <div className="mt-1 flex items-start gap-4">
+                    <div className="w-28 h-28 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
+                      {uploading ? (
+                        <Loader2 size={18} className="animate-spin text-gray-400" />
+                      ) : src ? (
+                        <img src={src} alt="Product preview" className="w-full h-full object-contain" />
+                      ) : (
+                        <ImageOff size={20} className="text-gray-300" />
+                      )}
+                    </div>
+                    <div className="space-y-2 text-xs">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept={Object.keys(PRODUCT_IMAGE_TYPES).join(",")}
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void handleImageFile(file);
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={uploading}
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        <ImageUp size={14} className="mr-1.5" />
+                        {uploading ? "Uploading…" : src ? "Replace image" : "Upload image"}
+                      </Button>
+                      <p className="text-gray-400">PNG, JPEG, WebP or GIF, up to 10 MB.</p>
+                      {form.image_url && !uploading && (
+                        <button
+                          type="button"
+                          onClick={() => set("image_url", "")}
+                          className="block text-gray-500 underline hover:text-gray-800"
+                        >
+                          Remove uploaded image
+                        </button>
+                      )}
+                      {form.image_url && (
+                        <p className="text-amber-600">Click “Save Product” to publish this image.</p>
+                      )}
+                      {uploadError && <p className="text-red-600">{uploadError}</p>}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div>
+              <Label htmlFor="sort_order">Sort Order</Label>
+              <Input id="sort_order" type="number" value={form.sort_order} onChange={(e) => set("sort_order", e.target.value)} className="mt-1 w-32" />
             </div>
 
             <div>
@@ -481,7 +577,7 @@ function AdminProducts() {
 
             <SheetFooter className="pt-4 pb-2">
               <Button type="button" variant="outline" onClick={() => setSheetOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save Product"}</Button>
+              <Button type="submit" disabled={saving || uploading}>{saving ? "Saving…" : "Save Product"}</Button>
             </SheetFooter>
           </form>
         </SheetContent>

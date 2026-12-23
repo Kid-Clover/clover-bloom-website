@@ -154,10 +154,50 @@ export const adminGetSquareCatalogVariations = createServerFn().handler(async ()
   return variations.sort((a, b) => a.itemName.localeCompare(b.itemName));
 });
 
-export const adminDeleteProduct = createServerFn().handler(
+export const adminDeleteProduct = createServerFn({ method: "POST" }).handler(
   async ({ data }: { data: { id: string } }) => {
     await requireAdmin();
     const db = (env as Cloudflare.Env).DB;
-    await db.prepare("DELETE FROM products WHERE id = ?").bind(data.id).run();
+
+    // D1 enforces foreign keys, so rows that point at this product have to be
+    // removed with it. Bundles (3/6 Simples) let shoppers pick the same tea
+    // more than once, so dropping one tea from a bundle is safe, unless it
+    // is the bundle's last remaining choice.
+    const { results: emptiedBundles } = await db
+      .prepare(
+        `SELECT p.name FROM product_modifier_options o
+         JOIN products p ON p.id = o.product_id
+         WHERE o.option_product_id = ?
+           AND (SELECT COUNT(*) FROM product_modifier_options o2
+                WHERE o2.product_id = o.product_id) = 1`
+      )
+      .bind(data.id)
+      .all<{ name: string }>();
+    if (emptiedBundles.length > 0) {
+      throw new Error(
+        `This is the only tea left in ${emptiedBundles.map((b) => b.name).join(" and ")}. ` +
+          `Delete that bundle first, or uncheck "Active" to hide this tea instead.`
+      );
+    }
+
+    const { results: children } = await db
+      .prepare("SELECT name FROM products WHERE parent_id = ? ORDER BY sort_order")
+      .bind(data.id)
+      .all<{ name: string }>();
+    if (children.length > 0) {
+      throw new Error(
+        `This product has sizes (${children.map((c) => c.name).join(", ")}). ` +
+          `Delete those first, or uncheck "Active" to hide it instead.`
+      );
+    }
+
+    // Remove it from any bundles it's a choice in, remove its own bundle
+    // setup if it is a bundle, then the product itself. One transaction.
+    await db.batch([
+      db.prepare("DELETE FROM product_modifier_options WHERE option_product_id = ?").bind(data.id),
+      db.prepare("DELETE FROM product_modifier_options WHERE product_id = ?").bind(data.id),
+      db.prepare("DELETE FROM product_modifier_groups WHERE product_id = ?").bind(data.id),
+      db.prepare("DELETE FROM products WHERE id = ?").bind(data.id),
+    ]);
   }
 );

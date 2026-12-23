@@ -169,8 +169,8 @@ function AdminProducts() {
       await adminDeleteProduct({ data: { id: deleteTarget.id } });
       setDeleteTarget(null);
       await router.invalidate();
-    } catch {
-      setDeleteError("Could not delete — this product may be referenced by a modifier group.");
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Could not delete this product.");
     } finally {
       setDeleting(false);
     }
@@ -488,7 +488,7 @@ function AdminProducts() {
       </Sheet>
 
       {/* Delete confirmation */}
-      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete "{deleteTarget?.name}"?</AlertDialogTitle>
@@ -498,9 +498,14 @@ function AdminProducts() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDelete}
+              onClick={(e) => {
+                // Radix closes the dialog on click by default; keep it open so
+                // the admin sees progress and any error.
+                e.preventDefault();
+                void handleDelete();
+              }}
               disabled={deleting}
               className="bg-red-600 hover:bg-red-700"
             >
